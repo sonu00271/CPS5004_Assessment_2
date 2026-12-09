@@ -102,3 +102,29 @@ nrow(negative_values)
 
 # Display negative values
 head(negative_values)
+# STEP 4: DATA CLEANING
+
+# Correct negative electricity consumption values
+data$Global_active_power[data$Global_active_power < 0] <- 0
+
+# Confirm no negative values remain
+sum(data$Global_active_power < 0)
+
+# Identify outliers using IQR method
+Q1 <- quantile(data$Global_active_power, 0.25)
+Q3 <- quantile(data$Global_active_power, 0.75)
+IQR_value <- IQR(data$Global_active_power)
+
+lower_limit <- Q1 - 1.5 * IQR_value
+upper_limit <- Q3 + 1.5 * IQR_value
+
+outliers <- data$Global_active_power[
+  data$Global_active_power < lower_limit |
+    data$Global_active_power > upper_limit
+]
+
+# Keep potential genuine outliers
+# Save cleaned dataset
+write.csv(data,
+          "C:/Users/Sonu/OneDrive/Desktop/CPS5004_Assessment_2/cleaned_electricity_data.csv",
+          row.names = FALSE)
