@@ -371,3 +371,232 @@ legend(
   lty = 1,
   lwd = 2
 )
+# STEP 21: PREPARE DATA FOR MACHINE LEARNING
+
+# Check available columns
+names(data)
+
+# Check dataset structure
+str(data)
+# STEP 22: CREATE TRAINING AND TESTING DATA
+
+# Select target and predictor variables
+ml_data <- data %>%
+  select(
+    Global_active_power,
+    Global_reactive_power,
+    Voltage,
+    Global_intensity,
+    Sub_metering_1,
+    Sub_metering_2,
+    Sub_metering_3,
+    Hour,
+    Weekday,
+    Day_Type,
+    Month,
+    Season
+  )
+
+# Convert categorical variables into factors
+ml_data$Day_Type <- as.factor(ml_data$Day_Type)
+ml_data$Month <- as.factor(ml_data$Month)
+ml_data$Season <- as.factor(ml_data$Season)
+
+# Create dummy variables for categorical predictors
+ml_matrix <- model.matrix(
+  Global_active_power ~ .,
+  data = ml_data
+)[, -1]
+
+# Separate target variable
+ml_target <- ml_data$Global_active_power
+
+# Split data chronologically: 80% training, 20% testing
+train_size <- floor(0.8 * nrow(ml_data))
+
+X_train <- ml_matrix[1:train_size, ]
+X_test <- ml_matrix[(train_size + 1):nrow(ml_data), ]
+
+y_train <- ml_target[1:train_size]
+y_test <- ml_target[(train_size + 1):nrow(ml_data)]
+
+# Check dimensions
+dim(X_train)
+dim(X_test)
+library(tidyverse)
+# STEP 23: LINEAR REGRESSION MACHINE LEARNING MODEL
+
+# Convert training and testing data into data frames
+X_train_df <- as.data.frame(X_train)
+X_test_df <- as.data.frame(X_test)
+
+# Train the Linear Regression model
+linear_model <- lm(
+  y_train ~ .,
+  data = cbind(y_train = y_train, X_train_df)
+)
+
+# Make predictions
+linear_predictions <- predict(
+  linear_model,
+  newdata = X_test_df
+)
+
+# Calculate evaluation metrics
+linear_rmse <- sqrt(mean((y_test - linear_predictions)^2))
+linear_mae <- mean(abs(y_test - linear_predictions))
+linear_r2 <- 1 - sum((y_test - linear_predictions)^2) /
+  sum((y_test - mean(y_test))^2)
+
+# Display results
+linear_rmse
+linear_mae
+linear_r2
+# STEP 24: RANDOM FOREST MACHINE LEARNING MODEL
+
+# Load Random Forest package
+library(randomForest)
+
+# Train the Random Forest model
+set.seed(123)
+
+rf_model <- randomForest(
+  x = as.data.frame(X_train),
+  y = y_train,
+  ntree = 300,
+  importance = TRUE
+)
+
+# Make predictions
+rf_predictions <- predict(
+  rf_model,
+  newdata = as.data.frame(X_test)
+)
+
+# Calculate evaluation metrics
+rf_rmse <- sqrt(mean((y_test - rf_predictions)^2))
+rf_mae <- mean(abs(y_test - rf_predictions))
+rf_r2 <- 1 - sum((y_test - rf_predictions)^2) /
+  sum((y_test - mean(y_test))^2)
+
+# Display results
+rf_rmse
+rf_mae
+rf_r2
+# STEP 25: GRADIENT BOOSTING MACHINE LEARNING MODEL
+
+# Load XGBoost package
+library(xgboost)
+
+# Convert data into XGBoost format
+xgb_train <- xgb.DMatrix(
+  data = as.matrix(X_train),
+  label = y_train
+)
+
+xgb_test <- xgb.DMatrix(
+  data = as.matrix(X_test),
+  label = y_test
+)
+
+# Train Gradient Boosting model
+set.seed(123)
+
+xgb_model <- xgboost(
+  x = as.matrix(X_train),
+  y = y_train,
+  nrounds = 100,
+  objective = "reg:squarederror"
+)
+# Make predictions
+xgb_predictions <- predict(
+  xgb_model,
+  as.matrix(X_test)
+)
+
+# Calculate evaluation metrics
+xgb_rmse <- sqrt(mean((y_test - xgb_predictions)^2))
+xgb_mae <- mean(abs(y_test - xgb_predictions))
+xgb_r2 <- 1 - sum((y_test - xgb_predictions)^2) /
+  sum((y_test - mean(y_test))^2)
+
+# Display results
+xgb_rmse
+xgb_mae
+xgb_r2
+# STEP 26: COMPARE MACHINE LEARNING MODELS
+
+model_comparison <- data.frame(
+  Model = c("Linear Regression", "Random Forest", "Gradient Boosting"),
+  RMSE = c(linear_rmse, rf_rmse, xgb_rmse),
+  MAE = c(linear_mae, rf_mae, xgb_mae),
+  R_squared = c(linear_r2, rf_r2, xgb_r2)
+)
+
+print(model_comparison)
+
+# Save comparison results
+write.csv(
+  model_comparison,
+  "C:/Users/Sonu/OneDrive/Desktop/CPS5004_Assessment_2/model_comparison.csv",
+  row.names = FALSE
+)
+# STEP 27: RANDOM FOREST VARIABLE IMPORTANCE
+
+# Display variable importance
+importance(rf_model)
+
+# Plot variable importance
+png(
+  "C:/Users/Sonu/OneDrive/Desktop/CPS5004_Assessment_2/random_forest_variable_importance.png",
+  width = 1000,
+  height = 800
+)
+
+varImpPlot(
+  rf_model,
+  main = "Random Forest Variable Importance"
+)
+
+dev.off()
+# STEP 28: XGBOOST VARIABLE IMPORTANCE
+
+# Calculate variable importance
+xgb_importance <- xgb.importance(
+  model = xgb_model
+)
+
+# Display importance results
+print(xgb_importance)
+
+# Save variable importance graph
+png(
+  "C:/Users/Sonu/OneDrive/Desktop/CPS5004_Assessment_2/xgboost_variable_importance.png",
+  width = 1000,
+  height = 800
+)
+
+xgb.plot.importance(
+  xgb_importance,
+  main = "XGBoost Variable Importance"
+)
+
+dev.off()
+# STEP 29: SEASONAL ANOVA ANALYSIS
+
+season_anova <- aov(
+  Global_active_power ~ Season,
+  data = data
+)
+
+# Display ANOVA results
+summary(season_anova)
+# STEP 30: POST-HOC TUKEY TEST
+
+tukey_result <- TukeyHSD(season_anova)
+s
+print(tukey_result)
+# STEP 32: ARIMA RESIDUAL DIAGNOSTICS
+checkresiduals(arima_model)
+library(forecast)
+checkresiduals(arima_model)
